@@ -95,9 +95,13 @@ if status is-interactive
       atuin init fish --disable-up-arrow --disable-ctrl-r | source
     end
 
-    if test -f "$HOME/.config/lean-ctx/shell-hook.fish"
-      source "$HOME/.config/lean-ctx/shell-hook.fish"
-    end
+    # The lean-ctx shell hook is NOT sourced here. `lean-ctx init --global`
+    # rewrites this file: it strips any `if test -f …` / `source …` pair it
+    # finds, leaves the closing `end` behind, and appends its own copy at end
+    # of file outside the `if status is-interactive` guard — which left an
+    # orphaned `end` that aborted fish's config load entirely (2026-12-03).
+    # The hook now lives in a conf.d fragment instead:
+    #   private-dotfiles: dot_config/fish/conf.d/lean-ctx.fish
 
     ##############################################################
     # ABBREVIATIONS
