@@ -1,0 +1,198 @@
+#!/bin/sh
+# dotfiles-publish — publish an edit you made in a dotfiles clone, from
+# whichever host you are on.
+#
+#   dotfiles-publish "config(herdr): drop the dead pomodoro binding"
+#   dotfiles-publish -n "…"      # dry run: say what it would do, touch nothing
+#
+# WHY THIS IS NOT IN THE TIMER (2026-12-08). A tick only READS: it fetches,
+# applies, and refuses a dirty clone ("SKIP: local changes in <repo>") because an
+# uncommitted change is the one thing `reset --hard` cannot recover. Publishing is
+# the half a human starts. Auto-committing from the timer was considered and
+# rejected: it would push a half-written template to `main` fleet-wide within
+# five minutes, with a machine-generated message and no review, and it would make
+# the timer a writer on a repo whose `main` has no protection.
+#
+# WHAT IT WILL NOT DO
+#   - commit anything outside `chezmoi/` (a repo may hold notes, plans, patches,
+#     an editor's state dir) — those are listed and left alone, never staged;
+#   - commit a file changed in the last $DOTFILES_PUBLISH_QUIET seconds
+#     (default 60) — that is an edit still in flight, not a finished one;
+#   - publish from a clone that is not on `main`, or one whose `main` has
+#     diverged from `origin/main` (a rewrite upstream: fix it by hand).
+#
+# COVERAGE: both clones, one after the other, independently — a clean + pushed
+# repo prints SKIP and does not stop the other. Same pair, same paths and the
+# same PATH policy as `dotfiles-sync`, which is its receiving half.
+#
+# Exit: 0 when every repo was either published or already clean and pushed;
+# 1 on any refusal or failure (the message says which repo and why).
+
+set -u
+
+QUIET=${DOTFILES_PUBLISH_QUIET:-60}
+DRY_RUN=0
+
+case ${1:-} in
+-n | --dry-run)
+	DRY_RUN=1
+	shift
+	;;
+-h | --help)
+	sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+	exit 0
+	;;
+esac
+
+MSG=${1:-}
+if [ -z "$MSG" ]; then
+	printf 'usage: dotfiles-publish [-n|--dry-run] "<commit message>"\n' >&2
+	exit 2
+fi
+
+HOME=${HOME:?HOME must be set}
+case $(uname -s) in
+Darwin) host=cyan ;;
+*) host=vm ;;
+esac
+
+# Same PATH reasoning as dotfiles-sync: launchd and a systemd user unit inherit
+# almost nothing, and `git` must be the one on this host's profile.
+if [ "$host" = cyan ]; then
+	PATH=/run/current-system/sw/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+else
+	PATH=$HOME/.local/bin:$HOME/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+fi
+export PATH
+
+PUBLIC_REPO=$HOME/code/nixos-dotfiles
+PRIVATE_REPO=$HOME/code/private-dotfiles
+
+say() { printf '%s\n' "$*"; }
+warn() { printf 'REFUSED: %s\n' "$*" >&2; }
+now() { date +%s; }
+
+# The dirty paths under chezmoi/ (the only ones this publishes).
+dirty_chezmoi() {
+	printf '%s\n' "$1" | sed '/^$/d' | cut -c4- | grep '^chezmoi/' || true
+}
+
+# The dirty paths it will leave alone.
+dirty_other() {
+	printf '%s\n' "$1" | sed '/^$/d' | cut -c4- | grep -v '^chezmoi/' || true
+}
+
+# 0 (prints nothing) when every dirty path is older than the quiet window.
+too_fresh() {
+	now_s=$(now)
+	found=''
+	while IFS= read -r path; do
+		[ -n "$path" ] || continue
+		m=$(stat -c %Y "$2/$path" 2>/dev/null || stat -f %m "$2/$path" 2>/dev/null || true)
+		[ -n "$m" ] || continue
+		if [ "$((now_s - m))" -lt "$QUIET" ]; then
+			found="$found$path ($((now_s - m))s)
+"
+		fi
+	done <<EOF
+$1
+EOF
+	printf '%s' "$found"
+}
+
+publish_repo() {
+	repo=$1 label=$2
+	if ! command git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+		warn "$label: $repo is not a git work tree"
+		return 1
+	fi
+	if ! command git -C "$repo" fetch --quiet --prune origin; then
+		warn "$label: git fetch failed in $repo (no network, or the proxy 403s — check the VM's lobby tags)"
+		return 1
+	fi
+
+	branch=$(command git -C "$repo" symbolic-ref --short -q HEAD || true)
+	if [ "$branch" != main ]; then
+		warn "$label: $repo is on '${branch:-a detached HEAD}', not main"
+		return 1
+	fi
+	if ! command git -C "$repo" merge-base --is-ancestor origin/main HEAD; then
+		warn "$label: $repo's main has diverged from origin/main (a rewrite upstream?) — reconcile by hand"
+		return 1
+	fi
+
+	porcelain=$(command git -C "$repo" status --porcelain || true)
+	head=$(command git -C "$repo" rev-parse HEAD)
+
+	if [ -z "$porcelain" ]; then
+		if [ "$head" = "$(command git -C "$repo" rev-parse origin/main)" ]; then
+			say "SKIP: $label is clean and pushed"
+			return 0
+		fi
+		# Clean tree, committed but unpushed: publish the commits as they are.
+		if [ "$DRY_RUN" = 1 ]; then
+			say "DRY RUN: would push $label $head to origin/main"
+			return 0
+		fi
+		if ! command git -C "$repo" push --quiet origin main; then
+			warn "$label: git push failed"
+			return 1
+		fi
+		say "PUBLISHED: $label pushed existing commits $(command git -C "$repo" rev-parse --short origin/main)"
+		return 0
+	fi
+
+	other=$(dirty_other "$porcelain")
+	if [ -n "$other" ]; then
+		say "NOTE: $label leaves $(printf '%s\n' "$other" | sed '/^$/d' | wc -l | tr -d ' ') dirty path(s) outside chezmoi/ alone:"
+		printf '%s\n' "$other" | sed 's/^/  /'
+	fi
+
+	mine=$(dirty_chezmoi "$porcelain")
+	if [ -z "$mine" ]; then
+		say "SKIP: $label has nothing under chezmoi/ to publish"
+		return 0
+	fi
+
+	fresh=$(too_fresh "$mine" "$repo")
+	if [ -n "$fresh" ]; then
+		warn "$label: still being edited (changed less than ${QUIET}s ago):
+$(printf '%s' "$fresh" | sed 's/^/  /')"
+		return 1
+	fi
+
+	count=$(printf '%s\n' "$mine" | sed '/^$/d' | wc -l | tr -d ' ')
+	paths=$mine
+
+	if [ "$DRY_RUN" = 1 ]; then
+		say "DRY RUN: would commit $count file(s) in $label and push:
+$(printf '%s\n' "$paths" | sed 's/^/  /')"
+		return 0
+	fi
+
+	# `git add -A -- <paths>`: only what the porcelain listed, still under
+	# chezmoi/ (deletions included, which is why -A and -- are both needed).
+	if ! printf '%s\n' "$paths" | tr '\n' '\0' | xargs -0 command git -C "$repo" add -A --; then
+		warn "$label: git add failed"
+		return 1
+	fi
+	if ! command git -C "$repo" commit --quiet -m "$MSG"; then
+		warn "$label: git commit failed"
+		return 1
+	fi
+	if ! command git -C "$repo" push --quiet origin main; then
+		warn "$label: committed as $(command git -C "$repo" rev-parse --short HEAD) but the push failed — retry, the commit is not lost"
+		return 1
+	fi
+	say "PUBLISHED: $label $count file(s) $(command git -C "$repo" rev-parse --short "$head")..$(command git -C "$repo" rev-parse --short HEAD)"
+	return 0
+}
+
+rc=0
+publish_repo "$PUBLIC_REPO" public || rc=1
+publish_repo "$PRIVATE_REPO" private || rc=1
+
+if [ "$rc" = 0 ] && [ "$DRY_RUN" = 0 ]; then
+	say "next: cyan's timer fast-forwards within 5 min; a VM's tick pulls within 5 min, or nudge it now with exe-dev-vms-dotfiles-nudge"
+fi
+exit $rc
