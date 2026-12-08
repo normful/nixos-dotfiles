@@ -47,6 +47,42 @@ one you meant reports `not managed`. The same rule governs the private source
   `maintain-tokscale-models-custom-pricing` skill says routine pricing runs
   leave changes uncommitted unless Norman says to commit).
 
+## Publishing dotfiles (`dotfiles-publish`)
+
+`dotfiles-publish` is the **write** half of the dotfiles automation; the read half
+is `dotfiles-sync`, a 5-minute timer on cyan and on every VM. It publishes an edit
+you made in either chezmoi clone — `~/code/nixos-dotfiles` (this one) and
+`~/code/private-dotfiles` — from whichever host you are on. The script lives here
+at `chezmoi/dot_local/bin/executable_dotfiles-publish` and is installed at
+`~/.local/bin/dotfiles-publish` on every host.
+
+```sh
+dotfiles-publish -n "config(herdr): drop the dead pomodoro binding"   # dry run first
+dotfiles-publish    "config(herdr): drop the dead pomodoro binding"
+```
+
+- Commits **only paths under `chezmoi/`** in whichever clone is dirty, with your
+  message, and pushes `main`. Everything else — `AGENTS.md`, `mac/`, `modules/`,
+  `docs/`, `.gitignore` — is listed as a `NOTE` and left alone; commit those by
+  hand. One message covers both clones if both are dirty, so publish unrelated
+  edits in two runs.
+- Refuses a file changed in the last 60 s (an edit still in flight;
+  `DOTFILES_PUBLISH_QUIET` overrides), a clone not on `main`, and a clone whose
+  `main` has diverged from `origin/main` (pull by hand — it never merges,
+  rebases or force-pushes). A **staged rename** (`git mv`) also needs a hand
+  commit: porcelain prints `old -> new`, which is not a pathspec.
+- Exit 0 = published, or already clean (`SKIP: … is clean and pushed`); 1 = a
+  refusal, naming the repo and the reason; 2 = no commit message. Safe to rerun.
+- On cyan it then runs `exe-dev-vms-dotfiles-nudge`, so the VMs apply the change
+  in seconds (`DOTFILES_PUBLISH_NUDGE=0` skips that). On a VM it prints the
+  reminder instead; cyan's timer fast-forwards within 5 minutes.
+
+**Never finish a session with a dirty clone.** The timer refuses a dirty clone
+(`SKIP: local changes in <repo>`) and that source then stops converging on that
+host until it is published — measured at 9 hours on `erpop`, 2026-12-08.
+Publishing is never automatic by design: the timer is a reader, and auto-commit
+was rejected (decision `19` in `normful/exe-dev-vm-setup`).
+
 ## Formatting
 
 - Nix files use [alejandra](https://github.com/kamadorueda/alejandra), exposed via
