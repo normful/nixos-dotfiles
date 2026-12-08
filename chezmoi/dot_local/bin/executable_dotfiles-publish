@@ -21,6 +21,12 @@
 #   - publish from a clone that is not on `main`, or one whose `main` has
 #     diverged from `origin/main` (a rewrite upstream: fix it by hand).
 #
+# AFTER A PUBLISH IT NUDGES (cyan only): `exe-dev-vms-dotfiles-nudge` starts
+# dotfiles-sync.service on each VM, so the change lands in seconds instead of up
+# to five minutes. Set DOTFILES_PUBLISH_NUDGE=0 to skip it. On a VM it only
+# prints the reminder — the receiving timer is enough there, and a VM has no
+# inventory of the others.
+#
 # COVERAGE: both clones, one after the other, independently — a clean + pushed
 # repo prints SKIP and does not stop the other. Same pair, same paths and the
 # same PATH policy as `dotfiles-sync`, which is its receiving half.
@@ -192,7 +198,17 @@ rc=0
 publish_repo "$PUBLIC_REPO" public || rc=1
 publish_repo "$PRIVATE_REPO" private || rc=1
 
-if [ "$rc" = 0 ] && [ "$DRY_RUN" = 0 ]; then
-	say "next: cyan's timer fast-forwards within 5 min; a VM's tick pulls within 5 min, or nudge it now with exe-dev-vms-dotfiles-nudge"
+if [ "$DRY_RUN" = 0 ] && [ "$rc" = 0 ]; then
+	nudged=0
+	if [ "$host" = cyan ] && [ "${DOTFILES_PUBLISH_NUDGE:-1}" != 0 ] \
+		&& [ -x "$HOME/.local/bin/exe-dev-vms-dotfiles-nudge" ]; then
+		# A failed nudge must not fail the publish: the push already happened,
+		# and every VM's own timer picks the change up within five minutes.
+		if ! "$HOME/.local/bin/exe-dev-vms-dotfiles-nudge"; then
+			say "WARN: the nudge failed — the VMs' timers pick the change up within 5 min"
+		fi
+		nudged=1
+	fi
+	[ "$nudged" = 1 ] || say "next: cyan fast-forwards within 5 min; a VM's tick pulls within 5 min, or nudge it now with exe-dev-vms-dotfiles-nudge"
 fi
 exit $rc
