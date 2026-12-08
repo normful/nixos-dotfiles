@@ -680,5 +680,23 @@
         Nice = 10;
       };
     };
+
+    # Unattended dotfiles sync: the script is
+    # private-dotfiles/chezmoi/dot_local/bin/executable_dotfiles-sync (mac-gated),
+    # the schedule is here. Failures land in ~/Library/Logs/dotfiles-sync.log.
+    # Disable: delete this block and `darwin-rebuild switch`.
+    launchd.user.agents.dotfiles-sync = {
+      serviceConfig = {
+        ProgramArguments = [
+          "/Users/${config.my.user.name}/.local/bin/dotfiles-sync"
+        ];
+        StartInterval = 300;
+        RunAtLoad = true;
+        StandardOutPath = "/Users/${config.my.user.name}/Library/Logs/dotfiles-sync.log";
+        StandardErrorPath = "/Users/${config.my.user.name}/Library/Logs/dotfiles-sync.log";
+        ProcessType = "Background";
+        Nice = 10;
+      };
+    };
   };
 }

@@ -1,0 +1,25 @@
+#!/bin/sh
+# exe-dev-vms-dotfiles-nudge — start dotfiles-sync.service on each VM now,
+# after a push.
+#
+# The VM list is spelled out because cyan has no inventory; override with
+# DOTFILES_NUDGE_VMS="erpop other" (bare host names, no .exe.xyz).
+# XDG_RUNTIME_DIR is required: a non-interactive ssh command has no session bus,
+# so systemctl --user would fail with "Failed to connect to bus: No medium
+# found".
+set -u
+
+VMS=${DOTFILES_NUDGE_VMS:-erpop}
+rc=0
+
+for vm in $VMS; do
+	if ssh -o ConnectTimeout=10 -o BatchMode=yes "$vm.exe.xyz" \
+		'XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user start dotfiles-sync.service'; then
+		printf 'nudged %s\n' "$vm"
+	else
+		printf 'nudge failed: %s\n' "$vm" >&2
+		rc=1
+	fi
+done
+
+exit $rc
