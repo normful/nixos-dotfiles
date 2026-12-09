@@ -178,7 +178,7 @@ $(printf '%s\n' "$paths" | sed 's/^/  /')"
 
 	# `git add -A -- <paths>`: only what the porcelain listed, still under
 	# chezmoi/ (deletions included, which is why -A and -- are both needed).
-	if ! printf '%s\n' "$paths" | tr '\n' '\0' | xargs -0 command git -C "$repo" add -A --; then
+	if ! printf '%s\n' "$paths" | tr '\n' '\0' | xargs -0 git -C "$repo" add -A --; then
 		warn "$label: git add failed"
 		return 1
 	fi
