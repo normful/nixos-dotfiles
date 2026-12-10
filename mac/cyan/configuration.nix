@@ -698,5 +698,23 @@
         Nice = 10;
       };
     };
+
+    # Private tunnel; the script is in private-dotfiles
+    # (chezmoi/dot_local/bin/executable_laminar-tunnel).
+    # Disable: delete this block and `darwin-rebuild switch`.
+    launchd.user.agents.laminar-tunnel = {
+      serviceConfig = {
+        ProgramArguments = [
+          "/Users/${config.my.user.name}/.local/bin/laminar-tunnel"
+        ];
+        RunAtLoad = true;
+        KeepAlive = true;
+        ThrottleInterval = 30; # a down VM must not mean one attempt per second
+        StandardOutPath = "/Users/${config.my.user.name}/Library/Logs/laminar-tunnel.log";
+        StandardErrorPath = "/Users/${config.my.user.name}/Library/Logs/laminar-tunnel.log";
+        ProcessType = "Background";
+        Nice = 10;
+      };
+    };
   };
 }
