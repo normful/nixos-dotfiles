@@ -17,11 +17,11 @@
 }:
 stdenvNoCC.mkDerivation rec {
   pname = "lean-ctx";
-  version = "3.12.5";
+  version = "3.12.21";
 
   src = fetchurl {
     url = "https://github.com/yvgude/lean-ctx/releases/download/v${version}/lean-ctx-aarch64-apple-darwin.tar.gz";
-    sha256 = "b23133e86753a41864e2810751c67bf0583506528a53f48157edc4aacc5adb55";
+    sha256 = "ac4673d86f8126141d4fddb45ec7a6a3e82c82b5afd7aaa11a44d8dd2008a0ea";
   };
 
   dontBuild = true;

@@ -15,13 +15,14 @@
 # aarch64-darwin only: upstream also ships darwin-x64 and glibc/musl Linux
 # assets, but neither can be executed on this machine to verify them, and the
 # Linux ones are `bun --compile` ELF that would need autoPatchelfHook — the
-# exact thing that breaks a bun payload (see packages/omp/default.nix).
+# exact thing that breaks a bun payload (growing .dynamic leaves a stale
+# DT_VERDEF and the loader SIGSEGVs: can1357/oh-my-pi#9881).
 {
   lib,
   stdenvNoCC,
   fetchurl,
 }: let
-  version = "2.2.0";
+  version = "2.4.1";
 in
   stdenvNoCC.mkDerivation {
     pname = "openspec";
@@ -29,7 +30,7 @@ in
 
     src = fetchurl {
       url = "https://github.com/Fission-AI/OpenSpec/releases/download/v${version}/openspec-darwin-arm64.tar.gz";
-      sha256 = "d46a773862f31c317f221e52045767fd132c87cf839b800e6728e975b2a5842a";
+      sha256 = "ffece205ac9ae9b7acdfc395b55801a6565257cfb789f28457f20169feb7948d";
     };
 
     dontBuild = true;

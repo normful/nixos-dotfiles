@@ -24,7 +24,7 @@
   sysctl,
   unzip,
 }: let
-  version = "2.3.0";
+  version = "2.6.0";
 
   # Upstream ships four nix-relevant assets (verified against v2.2.0):
   #   - opencode-darwin-arm64.zip / opencode-darwin-x64.zip  (signed Mach-O)
@@ -36,7 +36,7 @@
   # (can1357/oh-my-pi#9881) — not worth shipping an asset we cannot build-test.
   src = fetchurl {
     url = "https://github.com/anomalyco/opencode/releases/download/v${version}/opencode-darwin-arm64.zip";
-    sha256 = "7907df2b12720a840fbb49c5b978b9b82925b6bf75479a5fd216afa8932b6702";
+    sha256 = "e77676b026cac06f8a9866ba9dbc60faaf6146320113cffb173e966a2f4c2ea5";
   };
 in
   stdenvNoCC.mkDerivation {

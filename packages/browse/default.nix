@@ -24,7 +24,7 @@
   makeWrapper,
   stdenvNoCC,
 }: let
-  version = "0.1.5";
+  version = "0.4.0";
 
   # Upstream ships ten targets (macos/windows/linux × arm64/x64, plus
   # -baseline and -musl builds). Only the aarch64-darwin one is shipped here,
@@ -32,7 +32,7 @@
   # single host, cyan, and an asset that has never been built or run here is
   # not worth claiming.
   asset = "opencode-browse-darwin-arm64-${version}.tgz";
-  sha256 = "d63b30d9b89d05070a3310d2d80435e06ab9cc35216b801acc68f969e14202bf";
+  sha256 = "71cc9be37583f0a628759bdc119f7534e10e010671b47449dfbe4ac00b14cd20";
 
   src = fetchurl {
     url = "https://anoma.ly/release/browse/files/${sha256}/${asset}";

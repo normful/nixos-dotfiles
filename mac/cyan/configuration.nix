@@ -120,11 +120,10 @@
         (callPackage ../../packages/duvis {})
         (callPackage ../../packages/git-surgeon {})
         (callPackage ../../packages/aven {})
-        (callPackage ../../packages/omp {})
         (callPackage ../../packages/opencode {})
 
         # Spec-driven development workflow for AI coding agents (openspec
-        # 2.2.0). Standalone upstream binary: the llm-agents package below is
+        # 2.4.1). Standalone upstream binary: the llm-agents package below is
         # 1.6.0 and the former nixpkgs-unstable-2611 pin carried 1.16.0.
         (callPackage ../../packages/openspec {})
         # swival is a uv-locked virtualenv (uv2nix), not a plain buildPythonApplication:
@@ -140,15 +139,9 @@
         # audio). Removed entirely: pulled ~2.0 GB exclusive (torch,
         # torchvision, gfortran, scipy, onnxruntime) for a CLI rarely used.
 
-        # Multi-agent orchestrator. Runs a crew of CLI coding agents
-        # (Claude Code, Codex, Gemini CLI, 40+) with HMAC audit chain.
-        (callPackage ../../packages/bernstein {})
-
         # ────────────────────────────────────────────────────────────────────────
         # Packages I've used before but don't need now
         # ────────────────────────────────────────────────────────────────────────
-
-        # (callPackage ../../packages/dcg {})
 
         # infisical
         # direnv
