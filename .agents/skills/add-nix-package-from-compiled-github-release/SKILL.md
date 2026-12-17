@@ -13,7 +13,7 @@ Reference examples in `packages/`:
 - `dcg` — full pattern: multi-platform `sources` keyed by `stdenv.hostPlatform.system`
 - `carbonyl` — zip asset with post-unpack quirks (dylib fixup, `makeWrapper` entry point)
 - `tree-sitter` — single compressed binary (`.gz`), no tarball: `gunzip` straight into `$out/bin`
-- `openfang`, `humanify` — minimal single-platform (`aarch64-darwin`) template
+- `agent-browser`, `humanify` — minimal single-platform (`aarch64-darwin`) template
 - `omp` — bare uncompressed Darwin executable, no archive; Developer-ID signed, so `stdenvNoCC` + `dontFixup = true`
 
 ## When to Use
@@ -156,7 +156,7 @@ stdenv.mkDerivation rec {
 ```
 
 Adaptations:
-- **Single-platform** (darwin-only host, asset only for `aarch64-darwin`): drop the `sources` attrset; use `stdenvNoCC.mkDerivation` with inline `src = fetchurl { url = …; sha256 = …; };`, plain `mv` of the known inner name, and `platforms = [ "aarch64-darwin" ]` (see `openfang`). Omit `autoPatchelfHook`.
+- **Single-platform** (darwin-only host, asset only for `aarch64-darwin`): drop the `sources` attrset; use `stdenvNoCC.mkDerivation` with inline `src = fetchurl { url = …; sha256 = …; };`, plain `mv` of the known inner name, and `platforms = [ "aarch64-darwin" ]` (see `agent-browser`). Omit `autoPatchelfHook`.
 - **Single-file asset** (no tarball, e.g. `tree-sitter`'s `.gz`): skip `tar`, stream the file straight into `$out/bin/<name>` (`gunzip -c ${src} > $out/bin/<name>`).
 - **Bare uncompressed executable** (the asset *is* the binary — common for Bun/Deno-compiled CLIs with per-arch asset names like `omp-darwin-arm64`): `dontUnpack = true;` and `install -Dm755 $src $out/bin/<name>`; no `tar`, no `gunzip`, no `chmod`.
 - **Signed/notarized macOS asset**: use `stdenvNoCC` + `dontFixup = true;` — strip rewrites the Mach-O and invalidates the embedded signature, after which macOS refuses to exec. Check first with `codesign -dv <asset>` (`flags=0x10000(runtime)` + a `TeamIdentifier` means a real signature to preserve).

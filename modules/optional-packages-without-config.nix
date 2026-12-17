@@ -266,7 +266,7 @@ in {
       ++ (optionals config.my.enableBackupTools [
         restic
         rclone
-        (callPackage ../packages/better-adb-sync {})
+        better-adb-sync
       ])
       ++ (optionals config.my.enablePdfTools [
         ghostscript

@@ -140,10 +140,6 @@
         # audio). Removed entirely: pulled ~2.0 GB exclusive (torch,
         # torchvision, gfortran, scipy, onnxruntime) for a CLI rarely used.
 
-        # Open-source Agent OS. Deploy, manage, orchestrate AI agents from
-        # terminal. 40 channels, 60 skills, 50+ models. Autonomous 24/7.
-        (callPackage ../../packages/openfang {})
-
         # Multi-agent orchestrator. Runs a crew of CLI coding agents
         # (Claude Code, Codex, Gemini CLI, 40+) with HMAC audit chain.
         (callPackage ../../packages/bernstein {})
