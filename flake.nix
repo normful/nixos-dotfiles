@@ -14,9 +14,6 @@
     nix-casks.url = "github:atahanyorganci/nix-casks/archive";
     nix-casks.inputs.nixpkgs.follows = "nixpkgs-2611";
 
-    llm-agents.url = "github:numtide/llm-agents.nix";
-    llm-agents.inputs.nixpkgs.follows = "nixpkgs-unstable-2705";
-
     herdr.url = "github:herdrdev/herdr/v0.9.5";
     herdr.inputs.nixpkgs.follows = "nixpkgs-unstable-2705";
 
