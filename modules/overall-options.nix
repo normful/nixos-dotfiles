@@ -1,10 +1,10 @@
 {
   config,
   lib,
-  pkgs-stable,
+  pkgs-current-stable,
   ...
 }: let
-  isDarwin = pkgs-stable.stdenv.hostPlatform.isDarwin;
+  isDarwin = pkgs-current-stable.stdenv.hostPlatform.isDarwin;
 in {
   options.my = {
     hostname = lib.mkOption {

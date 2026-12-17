@@ -1,6 +1,6 @@
-{pkgs-pinned-unstable, ...}: {
+{pkgs-upcoming, ...}: {
   time.timeZone = "Asia/Tokyo";
-  environment.systemPackages = with pkgs-pinned-unstable; [
+  environment.systemPackages = with pkgs-upcoming; [
     nkf
     libiconvReal
   ];

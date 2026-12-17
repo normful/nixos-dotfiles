@@ -1,6 +1,6 @@
 # Overlay: keepassxc-darwin-docs
 #
-# keepassxc 2.8.0 (nixpkgs-unstable-2611 pin 4fe25e12) declares a "doc" and
+# keepassxc 2.8.0 (former nixpkgs-unstable-2611 pin 4fe25e12) declares a "doc" and
 # "man" output on every platform and unconditionally moves the rendered docs
 # out of $out during postInstall:
 #

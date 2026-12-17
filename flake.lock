@@ -75,7 +75,7 @@
     "herdr": {
       "inputs": {
         "nixpkgs": [
-          "nixpkgs-unstable-2611"
+          "nixpkgs-unstable-2705"
         ],
         "rust-overlay": "rust-overlay"
       },
@@ -99,7 +99,7 @@
         "bun2nix": "bun2nix",
         "flake-parts": "flake-parts",
         "nixpkgs": [
-          "nixpkgs-unstable-2611"
+          "nixpkgs-unstable-2705"
         ],
         "systems": "systems",
         "treefmt-nix": "treefmt-nix"
@@ -122,7 +122,7 @@
       "inputs": {
         "flake-parts": "flake-parts_2",
         "nixpkgs": [
-          "nixpkgs-2605"
+          "nixpkgs-2611"
         ],
         "treefmt-nix": "treefmt-nix_2"
       },
@@ -141,71 +141,39 @@
         "type": "github"
       }
     },
-    "nix-darwin-2605": {
+    "nix-darwin-2611": {
       "inputs": {
         "nixpkgs": [
-          "nixpkgs-2605"
+          "nixpkgs-2611"
         ]
       },
       "locked": {
-        "lastModified": 1783744694,
-        "narHash": "sha256-2cp6N3rrwnGYLTx9l6N+NI+kwrCWxvJUbj5WJhvB29A=",
+        "lastModified": 1797297802,
+        "narHash": "sha256-Kk6j555cr76dbVRIRdRYcKkTnH5orhqD5E0QyCmSTmA=",
         "owner": "nix-darwin",
         "repo": "nix-darwin",
-        "rev": "c3e90c89649b07d1a96e4b9dd6cd0d6e44b91a74",
+        "rev": "4748a9b01d0df23ea74e42fe300c51a1900a5c20",
         "type": "github"
       },
       "original": {
         "owner": "nix-darwin",
-        "ref": "nix-darwin-26.05",
+        "ref": "nix-darwin-26.11",
         "repo": "nix-darwin",
         "type": "github"
       }
     },
-    "nixpkgs": {
+    "nixpkgs-2611": {
       "locked": {
-        "lastModified": 1793341285,
-        "narHash": "sha256-Y1CiZ4SoBUjLQyQM/pY+rS2dXD3CHLPstF0lmOc73D4=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "1c89083e451e891152365b799595cf7790a43325",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs-2511": {
-      "locked": {
-        "lastModified": 1782847189,
-        "narHash": "sha256-twXPFqFsrrY5r28Zh7Homgcp2gUMBgQ6WDS98Q/3xFI=",
+        "lastModified": 1797330049,
+        "narHash": "sha256-SLcNXthx/POOy9VnQ0bF5uYRz3e6WL+MZzaslFSGesA=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "b6018f87da91d19d0ab4cf979885689b469cdd41",
+        "rev": "1a164748c5d5451df848db85587cb879247d700a",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-25.11",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs-2605": {
-      "locked": {
-        "lastModified": 1784707089,
-        "narHash": "sha256-2V/6imsUgB7mPZlHY54oeVBRDoZbPKnvzwkAHUSSufk=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "b3fe9581c9061c749abef42b6d4ee7b7c05c33fa",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-26.05",
+        "ref": "nixos-26.11",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -225,25 +193,27 @@
         "type": "github"
       }
     },
-    "nixpkgs-unstable-2611": {
+    "nixpkgs-unstable-2705": {
       "locked": {
-        "lastModified": 1793977579,
-        "narHash": "sha256-WrSODdZFVIs/Hh2NzC0bY+ROByi0bATg8WfePX8dPj8=",
+        "lastModified": 1797333387,
+        "narHash": "sha256-9v7b6pvlx1WyNgmmyRbquy/NZUev21epOQBK3x6jFUM=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "4fe25e12eb9f4c744966dd3de5a05246cf098601",
+        "rev": "0e38b80e89954d74990f056730ca713b6d95cdd6",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "4fe25e12eb9f4c744966dd3de5a05246cf098601",
+        "rev": "0e38b80e89954d74990f056730ca713b6d95cdd6",
         "type": "github"
       }
     },
     "pyproject-build-systems": {
       "inputs": {
-        "nixpkgs": "nixpkgs",
+        "nixpkgs": [
+          "nixpkgs-unstable-2705"
+        ],
         "pyproject-nix": [
           "pyproject-nix"
         ],
@@ -269,7 +239,7 @@
     "pyproject-nix": {
       "inputs": {
         "nixpkgs": [
-          "nixpkgs-unstable-2611"
+          "nixpkgs-unstable-2705"
         ]
       },
       "locked": {
@@ -292,10 +262,9 @@
         "herdr": "herdr",
         "llm-agents": "llm-agents",
         "nix-casks": "nix-casks",
-        "nix-darwin-2605": "nix-darwin-2605",
-        "nixpkgs-2511": "nixpkgs-2511",
-        "nixpkgs-2605": "nixpkgs-2605",
-        "nixpkgs-unstable-2611": "nixpkgs-unstable-2611",
+        "nix-darwin-2611": "nix-darwin-2611",
+        "nixpkgs-2611": "nixpkgs-2611",
+        "nixpkgs-unstable-2705": "nixpkgs-unstable-2705",
         "pyproject-build-systems": "pyproject-build-systems",
         "pyproject-nix": "pyproject-nix",
         "uv2nix": "uv2nix"
@@ -382,7 +351,7 @@
     "uv2nix": {
       "inputs": {
         "nixpkgs": [
-          "nixpkgs-unstable-2611"
+          "nixpkgs-unstable-2705"
         ],
         "pyproject-nix": [
           "pyproject-nix"

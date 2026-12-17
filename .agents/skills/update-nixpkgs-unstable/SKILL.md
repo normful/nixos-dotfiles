@@ -9,7 +9,7 @@ description: Use when bumping the nixpkgs-unstable pin in flake.nix. Fetch the h
 
 **Update pinned nixpkgs-unstable commit to latest upstream.**
 
-This skill documents the process for updating the unstable nixpkgs reference from a pinned commit hash to the current HEAD of `nixpkgs-unstable` branch.
+This skill documents the process for updating the unstable nixpkgs reference from a pinned commit hash to the current HEAD of `nixos-unstable` branch.
 
 ## When to Use
 
@@ -56,9 +56,9 @@ This skill documents the process for updating the unstable nixpkgs reference fro
 
 | Step | Command | Purpose |
 |------|---------|---------|
-| Fetch hash | `git ls-remote https://github.com/NixOS/nixpkgs.git refs/heads/nixpkgs-unstable \| cut -f1` | Get latest commit |
+| Fetch hash | `git ls-remote https://github.com/NixOS/nixpkgs.git refs/heads/nixos-unstable \| cut -f1` | Get latest commit |
 | Update flake | Edit the `nixpkgs-unstable-*.url` line | Replace old hash |
-| Relock | `nix flake lock --update-input nixpkgs-unstable-2611` | Regenerate `flake.lock` |
+| Relock | `nix flake lock --update-input nixpkgs-unstable-2705` | Regenerate `flake.lock` |
 | Verify | `nix eval --raw .#darwinConfigurations.cyan.system` | Catch renamed attributes |
 | Commit | `git add flake.nix flake.lock && git commit -m "chore: update nixpkgs-unstable to <hash>"` | Stage & commit, no push |
 | Rebuild | `sudo darwin-rebuild switch --flake $HOME/code/nixos-dotfiles#cyan` | User runs this, not the agent |
@@ -68,7 +68,7 @@ This skill documents the process for updating the unstable nixpkgs reference fro
 ### Step 1: Fetch Latest Commit
 
 ```bash
-git ls-remote https://github.com/NixOS/nixpkgs.git refs/heads/nixpkgs-unstable | cut -f1
+git ls-remote https://github.com/NixOS/nixpkgs.git refs/heads/nixos-unstable | cut -f1
 ```
 
 **Output:** `<some new commit hash>` (example value only)
@@ -81,16 +81,16 @@ Locate the pin — it is not at a fixed line number:
 grep -n nixpkgs-unstable flake.nix
 ```
 
-As of 2026-10 the attribute is `nixpkgs-unstable-2611` (named for the release it will become). Edit that line:
+As of 2026-12 the attribute is `nixpkgs-unstable-2705` (named for the release it will become). Edit that line:
 
 **Before:**
 ```nix
-nixpkgs-unstable-2611.url = "github:NixOS/nixpkgs/<old commit hash>";
+nixpkgs-unstable-2705.url = "github:NixOS/nixpkgs/<old commit hash>";
 ```
 
 **After:**
 ```nix
-nixpkgs-unstable-2611.url = "github:NixOS/nixpkgs/<some new commit hash>";
+nixpkgs-unstable-2705.url = "github:NixOS/nixpkgs/<some new commit hash>";
 ```
 
 ### Step 3: Relock flake.lock
@@ -98,7 +98,7 @@ nixpkgs-unstable-2611.url = "github:NixOS/nixpkgs/<some new commit hash>";
 Editing the URL does nothing until the lock file is regenerated.
 
 ```bash
-nix flake lock --update-input nixpkgs-unstable-2611
+nix flake lock --update-input nixpkgs-unstable-2705
 ```
 
 `--update-input` is a deprecated alias for `nix flake update` and prints a
@@ -107,7 +107,7 @@ warning; it still works. Never hand-edit `flake.lock`.
 Expect output of this shape, with the date moving to the new commit's date:
 
 ```
-• Updated input 'nixpkgs-unstable-2611':
+• Updated input 'nixpkgs-unstable-2705':
     'github:NixOS/nixpkgs/<old>' (2026-08-10)
   → 'github:NixOS/nixpkgs/<new>' (2026-10-20)
 ```
@@ -147,7 +147,7 @@ Fix the reference in this repo; do not pin backwards. Confirm what the new
 attribute actually is before substituting it:
 
 ```bash
-nix eval --impure --expr 'let f = builtins.getFlake "/Users/norman/code/nixos-dotfiles"; p = f.inputs.nixpkgs-unstable-2611.legacyPackages.aarch64-darwin; in p.typescript.meta'
+nix eval --impure --expr 'let f = builtins.getFlake "/Users/norman/code/nixos-dotfiles"; p = f.inputs.nixpkgs-unstable-2705.legacyPackages.aarch64-darwin; in p.typescript.meta'
 ```
 
 Observed 2026-10-20: `typescript-go` → `typescript`, which is now TypeScript 7
@@ -181,7 +181,7 @@ packages on macOS. Report the dry-run size and the exact command instead.
 |---------|-----|
 | Forgetting to stage file | Run `git add flake.nix flake.lock` before commit |
 | Copying incomplete hash | Verify hash is 40 characters (full SHA) |
-| Bumping the URL without relocking | Run `nix flake lock --update-input nixpkgs-unstable-2611`; otherwise the bump is a no-op |
+| Bumping the URL without relocking | Run `nix flake lock --update-input nixpkgs-unstable-2705`; otherwise the bump is a no-op |
 | Hand-editing `flake.lock` | Regenerate it with `nix flake lock` |
 | Committing without evaluating | `nix eval --raw .#darwinConfigurations.cyan.system` first |
 | Pinning backwards around a rename | Substitute the new attribute, after checking what it now provides |

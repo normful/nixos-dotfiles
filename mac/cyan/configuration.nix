@@ -1,7 +1,7 @@
 {
   pkgs,
-  pkgs-stable,
-  pkgs-pinned-unstable,
+  pkgs-current-stable,
+  pkgs-upcoming,
   config,
   inputs,
   ...
@@ -64,7 +64,7 @@
     environment.systemPackages =
       [
       ]
-      ++ (with pkgs-pinned-unstable; [
+      ++ (with pkgs-upcoming; [
         tailscale
         keepassxc
         gh # Log into this one manually
@@ -125,7 +125,7 @@
 
         # Spec-driven development workflow for AI coding agents (openspec
         # 2.2.0). Standalone upstream binary: the llm-agents package below is
-        # 1.6.0 and nixpkgs-unstable-2611 carries 1.16.0.
+        # 1.6.0 and the former nixpkgs-unstable-2611 pin carried 1.16.0.
         (callPackage ../../packages/openspec {})
         # swival is a uv-locked virtualenv (uv2nix), not a plain buildPythonApplication:
         # see packages/swival/default.nix. The flake inputs are passed in because
@@ -263,7 +263,8 @@
     system.stateVersion = 4;
 
     nix = {
-      package = pkgs-stable.nixVersions.latest;
+      # 2.36.1 lives on the nixos-unstable pin; nixpkgs-2611 (nixos-26.11) has 2.36.0.
+      package = pkgs-upcoming.nixVersions.nix_2_36;
       settings = {
         max-jobs = 10; # Apple M1 Pro has 10 CPU cores (8 performance + 2 efficiency)
       };
@@ -308,7 +309,7 @@
         EDITOR = "nvim";
         GIT_EDITOR = "nvim";
       };
-      shells = [pkgs-pinned-unstable.fish];
+      shells = [pkgs-upcoming.fish];
     };
 
     programs = {
@@ -316,7 +317,7 @@
         enable = true;
         # Use the unstable pin so fish does not drag a second Python (3.13)
         # into the closure; 2605's fish is built against python313Packages.
-        package = pkgs-pinned-unstable.fish;
+        package = pkgs-upcoming.fish;
       };
 
       # Also see:

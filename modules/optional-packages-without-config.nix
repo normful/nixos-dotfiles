@@ -1,19 +1,19 @@
 {
   config,
   lib,
-  pkgs-pinned-unstable,
+  pkgs-upcoming,
   ...
 }: let
   optionals = lib.optionals;
-  isDarwin = pkgs-pinned-unstable.stdenv.hostPlatform.isDarwin;
-  isLinux = pkgs-pinned-unstable.stdenv.hostPlatform.isLinux;
-  isX86_64Linux = pkgs-pinned-unstable.stdenv.hostPlatform.isLinux && pkgs-pinned-unstable.stdenv.hostPlatform.isx86_64;
-  isAarch64Darwin = pkgs-pinned-unstable.stdenv.hostPlatform.isDarwin && pkgs-pinned-unstable.stdenv.hostPlatform.isAarch64;
+  isDarwin = pkgs-upcoming.stdenv.hostPlatform.isDarwin;
+  isLinux = pkgs-upcoming.stdenv.hostPlatform.isLinux;
+  isX86_64Linux = pkgs-upcoming.stdenv.hostPlatform.isLinux && pkgs-upcoming.stdenv.hostPlatform.isx86_64;
+  isAarch64Darwin = pkgs-upcoming.stdenv.hostPlatform.isDarwin && pkgs-upcoming.stdenv.hostPlatform.isAarch64;
   # normful fork of zk, built from source. aarch64-darwin only
   # (see packages/zk-fork/default.nix). Replaces nixpkgs zk on cyan.
-  zkFork = pkgs-pinned-unstable.callPackage ../packages/zk-fork {};
+  zkFork = pkgs-upcoming.callPackage ../packages/zk-fork {};
   phpEnv = (
-    pkgs-pinned-unstable.php85.buildEnv {
+    pkgs-upcoming.php85.buildEnv {
       extensions = (
         {
           enabled,
@@ -51,7 +51,7 @@
   );
 in {
   config = {
-    environment.systemPackages = with pkgs-pinned-unstable;
+    environment.systemPackages = with pkgs-upcoming;
       (optionals config.my.enableMultiLangTools [
         cloc
         just
@@ -315,7 +315,7 @@ in {
         remmina
       ]);
 
-    fonts.packages = with pkgs-pinned-unstable;
+    fonts.packages = with pkgs-upcoming;
       (optionals config.my.enableFonts [
         hubot-sans
         mona-sans

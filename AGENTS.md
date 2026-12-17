@@ -86,7 +86,7 @@ was rejected (decision `19` in `normful/exe-dev-vm-setup`).
 ## Formatting
 
 - Nix files use [alejandra](https://github.com/kamadorueda/alejandra), exposed via
-  `flake.nix`'s `formatter` output (from the `nixpkgs-2605` pin).
+  `flake.nix`'s `formatter` output (from the `nixpkgs-2611` pin).
 - Format the whole repo: `nix fmt -- .` (alejandra with no arguments reads stdin,
   so pass the path explicitly).
 - Check without writing: `alejandra --check <files>`.
@@ -98,9 +98,9 @@ was rejected (decision `19` in `normful/exe-dev-vm-setup`).
 To update the pinned unstable input:
 
 1. Get the latest commit hash:
-   `git ls-remote https://github.com/NixOS/nixpkgs.git refs/heads/nixpkgs-unstable | cut -f1`
-2. Update the commit hash in the `nixpkgs-unstable-2611.url` in `flake.nix`
-3. Run: `nix flake lock --update-input nixpkgs-unstable-2611`
+   `git ls-remote https://github.com/NixOS/nixpkgs.git refs/heads/nixos-unstable | cut -f1`
+2. Update the commit hash in the `nixpkgs-unstable-2705.url` in `flake.nix`
+3. Run: `nix flake lock --update-input nixpkgs-unstable-2705`
 4. Verify before committing: `nix eval --raw .#darwinConfigurations.cyan.system`.
    cyan is the only configuration in the flake. Unstable bumps break on renamed
    attributes (e.g. `typescript-go` → `typescript`).

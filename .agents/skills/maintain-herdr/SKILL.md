@@ -142,7 +142,7 @@ herdr.url = "github:herdrdev/herdr/preview-2026-08-19-b5c4a0176e91";
 
 Rules:
 - Always migrate `ogulcancelik` → `herdrdev` if detected. Note in commit body: `migrate: ogulcancelik/herdr → herdrdev/herdr (canonical org)`.
-- Keep `herdr.inputs.nixpkgs.follows = "nixpkgs-unstable-2611";` line untouched.
+- Keep `herdr.inputs.nixpkgs.follows = "nixpkgs-unstable-2705";` line untouched.
 - Only the tag after the final `/` changes.
 
 ### Step 4: Update flake.lock (Never Edit Manually)
@@ -158,7 +158,7 @@ jq '.nodes.herdr | {orig: .original.ref, locked: .locked.rev, narHash: .locked.n
 git diff --stat flake.lock
 ```
 
-If lock fails due to stale `nixpkgs-unstable-2611`, run `nix flake lock --update-input nixpkgs-unstable-2611` only if user agrees — otherwise keep scope to `herdr`.
+If lock fails due to stale `nixpkgs-unstable-2705`, run `nix flake lock --update-input nixpkgs-unstable-2705` only if user agrees — otherwise keep scope to `herdr`.
 
 ### Step 5: Validate config.toml
 
@@ -335,7 +335,7 @@ Commit message template:
 | Forgetting org migration | Replace `ogulcancelik` with `herdrdev` — canonical since mid-2026; both redirect but `herdrdev` is authoritative |
 | Using `curl https://raw.githubusercontent.com/...` for releases | Use `gh api` or `git ls-remote --tags`; raw content truncates |
 | Assuming stable when preview is requested | Always prompt channel choice via `socrates`; preview tags are `preview-YYYY-MM-DD-<sha>` |
-| Editing `herdr.inputs.nixpkgs.follows` line | Leave `herdr.inputs.nixpkgs.follows = "nixpkgs-unstable-2611";` untouched |
+| Editing `herdr.inputs.nixpkgs.follows` line | Leave `herdr.inputs.nixpkgs.follows = "nixpkgs-unstable-2705";` untouched |
 | Auto-committing or auto-rebuilding | Semi-auto policy: stage + advise, let user commit and `sudo darwin-rebuild` |
 | Ignoring `herdr config check` warnings | Run after every bump; retired `ui.agent_panel_scope` and unknown themes now error |
 | Bumping without checking CHANGELOG | Review https://github.com/herdrdev/herdr/releases for breaking config changes before bumping |

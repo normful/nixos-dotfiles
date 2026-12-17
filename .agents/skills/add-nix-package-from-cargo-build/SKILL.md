@@ -204,7 +204,7 @@ Adaptations:
 
 ### Step 4: Resolve hashes via build failures, then rebuild
 
-1. Run `nix build` on the package (evaluate it standalone against the same nixpkgs the darwin config uses, e.g. via `callPackage` on `nixpkgs-2605` for `aarch64-darwin`).
+1. Run `nix build` on the package (evaluate it standalone against the same nixpkgs the darwin config uses, e.g. via `callPackage` on `nixpkgs-2611` for `aarch64-darwin`).
 2. First failure gives the real `src` hash (`got: sha256-…`); second round gives each `outputHashes` value. Fill them in one round at a time.
 3. The real compile of a large workspace takes 10–60 minutes. Run it detached with output to a log file and poll (`nix build … > /tmp/<name>-build.log 2>&1; echo "EXIT:$?" > done-file`) rather than holding a foreground shell.
 4. On success, confirm the installed binary set (`ls <result>/bin/`) and smoke-test it (`<result>/bin/<name> --version`, `--help`).

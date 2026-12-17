@@ -1,14 +1,14 @@
 {
   config,
   lib,
-  pkgs-pinned-unstable,
+  pkgs-upcoming,
   ...
 }: let
-  isLinux = pkgs-pinned-unstable.stdenv.hostPlatform.isLinux;
+  isLinux = pkgs-upcoming.stdenv.hostPlatform.isLinux;
 in {
   config = lib.mkIf config.my.enableInteractiveCli {
     environment.systemPackages = (
-      with pkgs-pinned-unstable;
+      with pkgs-upcoming;
         [
           #################################################################################
           # Dotfiles maanger

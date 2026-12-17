@@ -2,7 +2,8 @@
 # https://github.com/Swival/swival
 #
 # Why not `python314Packages.buildPythonApplication` with nixpkgs deps:
-# swival 1.9.4's runtime closure is 102 packages. Against nixpkgs-unstable-2611
+# swival 1.9.4's runtime closure is 102 packages. Against the former
+# nixpkgs-unstable-2611 pin
 # (4fe25e1) 5 of them do not exist (fast-cipher, html-to-markdown,
 # google-cloud-aiplatform; pywin32 and httpx2-jsfetch are platform-conditional
 # no-ops on darwin) and 58 exist at a different version — several materially so
