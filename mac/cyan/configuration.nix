@@ -230,6 +230,7 @@
 
       # Others
       "/Applications/MacParakeet.app"
+      "/Applications/Draftmux.app"
       "/System/Applications/Calendar.app"
       "/Applications/Nix Apps/KeePassXC.app"
       "/Applications/LINE.app"
