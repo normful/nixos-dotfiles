@@ -37,8 +37,8 @@
   src = pkgs.fetchFromGitHub {
     owner = "Swival";
     repo = "swival";
-    rev = "1.9.9";
-    hash = "sha256-ZL9B0uTY6FMOqGVCP2yYF/3+QcYbNu5Etp8yJ6xfhfo=";
+    rev = "2.0.1";
+    hash = "sha256-lxtvWnvAqqKnDGn2nJCecRd7hNMNrPnaxpJx+kAeYZU=";
   };
 
   # Read the version from the tree itself rather than duplicating the tag in a
