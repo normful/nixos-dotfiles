@@ -99,6 +99,34 @@
     # "com.apple.familycircled"
   ];
 
+  # Spotlight/CoreSpotlight processes that spin CPU and relaunch on XPC demand
+  # from clients (observed 2026-12-25: corespotlightd exceeds the memory high
+  # watermark, ReportCrash kills it, a client's xpc event respawns it, repeat;
+  # 70-80% CPU per spawn). SIGSTOP freezes them at 0% CPU and launchd still
+  # sees the job as running, so there is no respawn storm. `kill -CONT <pid>`
+  # reverts.
+  spotlightFreezeLabels = [
+    "com.apple.corespotlightd"
+    "com.apple.Spotlight"
+  ];
+
+  # The 5-minute watchdog kills everything else; the frozen two are excluded so
+  # it does not kill them and trigger a fresh spawn.
+  watchdogJobLabels =
+    builtins.filter (
+      l: !(builtins.elem l spotlightFreezeLabels)
+    )
+    appleJobLabels;
+
+  # Workers spawned by the metadata jobs; not launchd labels, so they have no
+  # disable override and must be killed by process name. mdbulkimport is the
+  # one that survived every kill cycle.
+  appleJobHelpers = [
+    "mdbulkimport"
+    "mdworker"
+    "mdworker_shared"
+  ];
+
   # Shell shared by the switch-time activation script, the boot-time
   # disable-apple-jobs daemon (disable = true) and the periodic
   # kill-apple-jobs watchdog (disable = false).
@@ -111,7 +139,10 @@
   #  - disable does not unload a job already loaded in the session; clients
   #    still relaunch it on demand ("reason = xpc event" / "ipc (mach)").
   # Hence: re-disable + kill at boot, then a periodic kill watchdog.
-  appleJobs = {disable}: ''
+  appleJobs = {
+    disable,
+    labels ? appleJobLabels,
+  }: ''
     uid="$(/usr/bin/id -u '${config.system.primaryUser}')"
     apple_job_targets=""
 
@@ -163,13 +194,13 @@
         echo "apple-jobs: disabled $target"
       }
 
-      ${lib.concatMapStringsSep "\n" (l: "disable_apple_job ${l} || true") appleJobLabels}
+      ${lib.concatMapStringsSep "\n" (l: "disable_apple_job ${l} || true") labels}
     ''}
 
     # Watchdog (disable = false) kills every label regardless of disabled
     # state: macOS drops the disable overrides at boot.
     if [ -z "$apple_job_targets" ]; then
-      for label in ${lib.concatStringsSep " " appleJobLabels}; do
+      for label in ${lib.concatStringsSep " " labels}; do
         target="$(apple_job_target "$label")"
         if [ -n "$target" ]; then
           apple_job_targets="$apple_job_targets $target"
@@ -184,6 +215,14 @@
         /bin/kill -TERM "$pid" 2>/dev/null || true
         killed="$killed $target:$pid"
       fi
+    done
+
+    # Helpers are not launchd labels; kill by process name.
+    for name in ${lib.concatStringsSep " " appleJobHelpers}; do
+      for pid in $(/usr/bin/pgrep -x "$name" 2>/dev/null || true); do
+        /bin/kill -TERM "$pid" 2>/dev/null || true
+        killed="$killed $name:$pid"
+      done
     done
 
     if [ -n "$killed" ]; then
@@ -216,6 +255,28 @@
         fi
       done
     ''}
+  '';
+
+  # Fast watchdog for the two CPU hogs: freeze instead of kill (see above).
+  freezeSpotlight = ''
+    uid="$(/usr/bin/id -u '${config.system.primaryUser}')"
+    for label in ${lib.concatStringsSep " " spotlightFreezeLabels}; do
+      target="gui/$uid/$label"
+      pid="$(/bin/launchctl print "$target" 2>/dev/null \
+        | /usr/bin/sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\).*/\1/p' \
+        | /usr/bin/head -1 \
+        || true)"
+      if [ -n "$pid" ]; then
+        stat="$(/bin/ps -o stat= -p "$pid" 2>/dev/null | /usr/bin/tr -d ' ' || true)"
+        case "$stat" in
+          T*) ;; # already stopped
+          *)
+            /bin/kill -STOP "$pid" 2>/dev/null \
+              && echo "apple-jobs: froze $target:$pid"
+            ;;
+        esac
+      fi
+    done
   '';
 in {
   imports = [
@@ -741,12 +802,31 @@ in {
     # relaunch on demand ("xpc event" / "ipc (mach)"), and `bootout` is
     # blocked by SIP while enabled.
     launchd.daemons.kill-apple-jobs = {
-      script = appleJobs {disable = false;};
+      script = appleJobs {
+        disable = false;
+        labels = watchdogJobLabels;
+      };
       serviceConfig = {
         RunAtLoad = true;
         StartInterval = 300;
         StandardOutPath = "/var/log/kill-apple-jobs.log";
         StandardErrorPath = "/var/log/kill-apple-jobs.log";
+        ProcessType = "Background";
+        Nice = 10;
+      };
+    };
+
+    # Fast watchdog for the two CPU hogs (corespotlightd, Spotlight.app).
+    # SIGSTOP freezes them at 0% CPU without causing the kill -> xpc respawn
+    # loop that burns CPU on every spawn. 5 s interval bounds the window after
+    # a reboot or a fresh demand launch.
+    launchd.daemons.freeze-spotlight = {
+      script = freezeSpotlight;
+      serviceConfig = {
+        RunAtLoad = true;
+        StartInterval = 5;
+        StandardOutPath = "/var/log/freeze-spotlight.log";
+        StandardErrorPath = "/var/log/freeze-spotlight.log";
         ProcessType = "Background";
         Nice = 10;
       };
