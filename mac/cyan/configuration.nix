@@ -125,9 +125,13 @@
     }
 
     apple_job_pid() {
+      # `|| true`: launchctl print exits 113 for a known-but-not-loaded job, and
+      # activate runs with `set -e -o pipefail`; without this the whole
+      # activation aborts silently on the first unloaded target.
       /bin/launchctl print "$1" 2>/dev/null \
         | /usr/bin/sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\).*/\1/p' \
-        | /usr/bin/head -1
+        | /usr/bin/head -1 \
+        || true
     }
 
     ${lib.optionalString disable ''
@@ -186,7 +190,7 @@
       /bin/sleep 1
       for pair in $killed; do
         pid="''${pair##*:}"
-        if /bin/kill -0 "$pid" 2>/dev/null; then
+        if /bin/ps -p "$pid" >/dev/null 2>&1; then
           /bin/kill -KILL "$pid" 2>/dev/null || true
         fi
       done
@@ -194,7 +198,7 @@
       stopped=""
       for pair in $killed; do
         pid="''${pair##*:}"
-        if ! /bin/kill -0 "$pid" 2>/dev/null; then
+        if ! /bin/ps -p "$pid" >/dev/null 2>&1; then
           stopped="$stopped $pair"
         fi
       done
