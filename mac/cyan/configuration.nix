@@ -5,7 +5,205 @@
   config,
   inputs,
   ...
-}: {
+}: let
+  inherit (pkgs) lib;
+
+  # Full launchd labels whose jobs support Mac features not used here.
+  # Domain is derived from the plist location at run time:
+  #   /System/Library/LaunchDaemons or /Library/LaunchDaemons -> system/<label>
+  #   /System/Library/LaunchAgents  or /Library/LaunchAgents  -> gui/<uid>/<label>
+  # A label in the wrong domain is silently ignored by launchctl, so never hardcode it.
+  appleJobLabels = [
+    # Telemetry / analytics
+    "com.apple.analyticsd"
+    "com.apple.diagnostics_agent"
+    "com.apple.diagnosticextensionsd"
+    "com.apple.inputanalyticsd"
+    "com.apple.feedbackd"
+    "com.apple.spindump_agent"
+    "com.apple.spindump"
+    "com.apple.tailspind"
+    "com.apple.geoanalyticsd"
+    "com.apple.ap.adprivacyd"
+    "com.apple.SubmitDiagInfo"
+    "com.apple.DiagnosticsReporter"
+    "com.apple.diagnosticspushd"
+    "com.apple.analyticsagent"
+    "com.apple.osanalytics.osanalyticshelper"
+    "com.apple.audioanalyticsd"
+    "com.apple.wifianalyticsd"
+    "com.apple.ecosystemagent"
+    "com.apple.ecosystemanalyticsd"
+
+    # Apple Intelligence / ML model services (still load even with optIn=off)
+    "com.apple.generativeexperiencesd"
+    "com.apple.intelligenceplatformd"
+    "com.apple.intelligencetasksd"
+    "com.apple.intelligenceflowd"
+    "com.apple.intelligencecontextd"
+    "com.apple.mlhostd"
+    "com.apple.ModelCatalogAgent"
+    "com.apple.modelcatalogd"
+    "com.apple.modelmanagerd"
+    "com.apple.callintelligenced"
+
+    # ── Optional: features you never use ────────────────────────────────
+    # Uncomment the labels for features you do not use. These were verified
+    # to exist as plists on cyan (2026-12-25).
+
+    # Spotlight search. mds (com.apple.metadata.mds) is the indexer; the
+    # supported lever is `sudo mdutil -a -i off`, not a kill — turning it
+    # off breaks Finder search and metadata-dependent apps.
+    # "com.apple.Spotlight"
+    # "com.apple.corespotlightd"
+    # "com.apple.corespotlightservice"
+    # "com.apple.managedcorespotlightd"
+
+    # Siri
+    # "com.apple.Siri.agent"
+    # "com.apple.siriactionsd"
+    # "com.apple.siriknowledged"
+    # "com.apple.siriinferenced"
+    # "com.apple.sirittsd"
+    # "com.apple.SiriTTSTrainingAgent"
+
+    # Continuity / AirDrop
+    # "com.apple.rapportd"
+    # "com.apple.sharingd"
+
+    # Photos analysis / iCloud Photos
+    # "com.apple.photolibraryd"
+    # "com.apple.cloudphotod"
+    # "com.apple.photoanalysisd"
+
+    # iCloud / CloudKit (risky: affects iCloud Drive and app sync)
+    # "com.apple.cloudd"
+    # "com.apple.bird"
+
+    # Biome event store (feeds Siri suggestions / Intelligence)
+    # "com.apple.biomed"
+    # "com.apple.BiomeAgent"
+
+    # Family Sharing
+    # "com.apple.FamilyControlsAgent"
+    # "com.apple.familycircled"
+  ];
+
+  # Shell shared by the switch-time activation script, the boot-time
+  # disable-apple-jobs daemon (disable = true) and the periodic
+  # kill-apple-jobs watchdog (disable = false).
+  #
+  # Facts this works around, measured on cyan 2026-12-25 (macOS 26):
+  #  - launchctl disable writes overrides to /var/db/com.apple.xpc.launchd/,
+  #    but macOS drops them at boot (28/29 gone after a reboot).
+  #  - launchctl kill is refused ("Not privileged to signal service") even
+  #    for the job's owner, and bootout fails while SIP is engaged.
+  #  - disable does not unload a job already loaded in the session; clients
+  #    still relaunch it on demand ("reason = xpc event" / "ipc (mach)").
+  # Hence: re-disable + kill at boot, then a periodic kill watchdog.
+  appleJobs = {disable}: ''
+    uid="$(/usr/bin/id -u '${config.system.primaryUser}')"
+    apple_job_targets=""
+
+    apple_job_target() {
+      label="$1"
+      if [ -e "/System/Library/LaunchDaemons/$label.plist" ] || [ -e "/Library/LaunchDaemons/$label.plist" ]; then
+        echo "system/$label"
+      elif [ -e "/System/Library/LaunchAgents/$label.plist" ] || [ -e "/Library/LaunchAgents/$label.plist" ]; then
+        echo "gui/$uid/$label"
+      fi
+    }
+
+    apple_job_pid() {
+      /bin/launchctl print "$1" 2>/dev/null \
+        | /usr/bin/sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\).*/\1/p' \
+        | /usr/bin/head -1
+    }
+
+    ${lib.optionalString disable ''
+      disable_apple_job() {
+        label="$1"
+        target="$(apple_job_target "$label")"
+        if [ -z "$target" ]; then
+          echo "apple-jobs: $label: no plist found, skipped" >&2
+          return 1
+        fi
+        apple_job_targets="$apple_job_targets $target"
+        domain="''${target%/*}"
+
+        if /bin/launchctl print-disabled "$domain" 2>/dev/null \
+            | /usr/bin/grep -qF "\"$label\" => disabled"; then
+          return 0   # already disabled: still killed below if running
+        fi
+
+        case "$domain" in
+          gui/*)
+            /bin/launchctl asuser "$uid" /bin/launchctl disable "$target" 2>/dev/null \
+              || /bin/launchctl disable "$target" 2>/dev/null
+            ;;
+          *)
+            /bin/launchctl disable "$target" 2>/dev/null
+            ;;
+        esac || { echo "apple-jobs: $label: disable failed ($target)" >&2; return 1; }
+
+        echo "apple-jobs: disabled $target"
+      }
+
+      ${lib.concatMapStringsSep "\n" (l: "disable_apple_job ${l} || true") appleJobLabels}
+    ''}
+
+    # Watchdog (disable = false) kills every label regardless of disabled
+    # state: macOS drops the disable overrides at boot.
+    if [ -z "$apple_job_targets" ]; then
+      for label in ${lib.concatStringsSep " " appleJobLabels}; do
+        target="$(apple_job_target "$label")"
+        if [ -n "$target" ]; then
+          apple_job_targets="$apple_job_targets $target"
+        fi
+      done
+    fi
+
+    killed=""
+    for target in $apple_job_targets; do
+      pid="$(apple_job_pid "$target")"
+      if [ -n "$pid" ]; then
+        /bin/kill -TERM "$pid" 2>/dev/null || true
+        killed="$killed $target:$pid"
+      fi
+    done
+
+    if [ -n "$killed" ]; then
+      /bin/sleep 1
+      for pair in $killed; do
+        pid="''${pair##*:}"
+        if /bin/kill -0 "$pid" 2>/dev/null; then
+          /bin/kill -KILL "$pid" 2>/dev/null || true
+        fi
+      done
+      /bin/sleep 1
+      stopped=""
+      for pair in $killed; do
+        pid="''${pair##*:}"
+        if ! /bin/kill -0 "$pid" 2>/dev/null; then
+          stopped="$stopped $pair"
+        fi
+      done
+      if [ -n "$stopped" ]; then
+        echo "apple-jobs: stopped$stopped"
+      fi
+    fi
+
+    ${lib.optionalString disable ''
+      # Report still-running jobs so a disable that did not stick is visible.
+      # Expect some: already-loaded jobs relaunch on demand.
+      for t in $apple_job_targets; do
+        if /bin/launchctl print "$t" 2>/dev/null | /usr/bin/grep -q 'state = running'; then
+          echo "apple-jobs: WARNING still running: $t" >&2
+        fi
+      done
+    ''}
+  '';
+in {
   imports = [
     ../../modules/overall-options.nix
     ../../modules/interactive-cli.nix
@@ -439,7 +637,7 @@
 
       activationScripts = {
         # Apply macOS user defaults that cannot be set via nix-darwin's defaults module,
-        # plus the Apple background-job disables below.
+        # plus the Apple background-job disables (appleJobs above).
         #
         # Key must be one of the names nix-darwin hardcodes into the activate script
         # (preActivation / extraActivation / postActivation / ...). An arbitrary name
@@ -460,164 +658,7 @@
           # Register Neovide as the default handler for plain text files (public.plain-tex)
           defaults write com.apple.LaunchServices/com.apple.launchservices.secure LSHandlers -array-add '{LSHandlerContentType=public.plain-text;LSHandlerRoleAll=com.neovide.neovide;}'
 
-          # ── Disable unused Apple background jobs ────────────────────────────
-          # launchctl disable is persistent and per-domain. A target in the wrong
-          # domain is silently ignored, so the domain is derived from where the
-          # plist lives: LaunchDaemons -> system, LaunchAgents -> gui/<uid>.
-          # (`user/<uid>` is wrong for LaunchAgents; they live in the GUI domain.)
-          #
-          # The old version of this block targeted user/501/* (which held none of
-          # these jobs) and wrote system/com.apple.Spotlight and
-          # system/com.apple.corespotlightd (both are LaunchAgents) — all no-ops.
-          # Clear those stale overrides once by hand if you want a clean slate:
-          #   launchctl enable system/com.apple.corespotlightd system/com.apple.Spotlight
-          # plus the stale user/501/* entries.
-          uid="$(/usr/bin/id -u '${config.system.primaryUser}')"
-          apple_job_targets=""
-          apple_job_kill=""
-          apple_job_changed=0
-
-          disable_apple_job() {
-            label="$1"
-            if [ -e "/System/Library/LaunchDaemons/$label.plist" ] || [ -e "/Library/LaunchDaemons/$label.plist" ]; then
-              domain="system"
-            elif [ -e "/System/Library/LaunchAgents/$label.plist" ] || [ -e "/Library/LaunchAgents/$label.plist" ]; then
-              domain="gui/$uid"
-            else
-              echo "apple-jobs: $label: no plist found, skipped" >&2
-              return 1
-            fi
-            target="$domain/$label"
-            apple_job_targets="$apple_job_targets $target"
-
-            if /bin/launchctl print-disabled "$domain" 2>/dev/null | /usr/bin/grep -qF "\"$label\" => disabled"; then
-              return 0   # already disabled: do not kill again on every rebuild
-            fi
-
-            case "$domain" in
-              gui/*)
-                /bin/launchctl asuser "$uid" /bin/launchctl disable "$target" 2>/dev/null \
-                  || /bin/launchctl disable "$target" 2>/dev/null
-                ;;
-              *)
-                /bin/launchctl disable "$target" 2>/dev/null
-                ;;
-            esac || { echo "apple-jobs: $label: disable failed ($target)" >&2; return 1; }
-
-            apple_job_changed=1
-            echo "apple-jobs: disabled $target"
-
-            # One-shot stop on the enabled -> disabled transition only.
-            # `launchctl kill` fails with "Not privileged to signal service" even
-            # for own jobs, so read the pid and signal it directly. SIGTERM first;
-            # KILL is sent later if the process ignores it.
-            pid="$(/bin/launchctl print "$target" 2>/dev/null \
-              | /usr/bin/sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\).*/\1/p' \
-              | /usr/bin/head -1)"
-            if [ -n "$pid" ]; then
-              /bin/kill -TERM "$pid" 2>/dev/null || true
-              apple_job_kill="$apple_job_kill $pid"
-            fi
-          }
-
-          # Full launchd labels. Domain is derived; unknown labels warn and skip.
-          ${pkgs.lib.concatMapStringsSep "\n" (l: "disable_apple_job " + l + " || true") [
-            # Telemetry / analytics
-            "com.apple.analyticsd"
-            "com.apple.diagnostics_agent"
-            "com.apple.diagnosticextensionsd"
-            "com.apple.inputanalyticsd"
-            "com.apple.feedbackd"
-            "com.apple.spindump_agent"
-            "com.apple.spindump"
-            "com.apple.tailspind"
-            "com.apple.geoanalyticsd"
-            "com.apple.ap.adprivacyd"
-            "com.apple.SubmitDiagInfo"
-            "com.apple.DiagnosticsReporter"
-            "com.apple.diagnosticspushd"
-            "com.apple.analyticsagent"
-            "com.apple.osanalytics.osanalyticshelper"
-            "com.apple.audioanalyticsd"
-            "com.apple.wifianalyticsd"
-            "com.apple.ecosystemagent"
-            "com.apple.ecosystemanalyticsd"
-
-            # Apple Intelligence / ML model services (still load even with optIn=off)
-            "com.apple.generativeexperiencesd"
-            "com.apple.intelligenceplatformd"
-            "com.apple.intelligencetasksd"
-            "com.apple.intelligenceflowd"
-            "com.apple.intelligencecontextd"
-            "com.apple.mlhostd"
-            "com.apple.ModelCatalogAgent"
-            "com.apple.modelcatalogd"
-            "com.apple.modelmanagerd"
-            "com.apple.callintelligenced"
-
-            # ── Optional: features you never use ────────────────────────────
-            # Uncomment the labels for features you do not use. These were
-            # verified to exist as plists on cyan (2026-12-25).
-
-            # Spotlight search. mds (com.apple.metadata.mds) is the indexer; the
-            # supported lever is `sudo mdutil -a -i off`, not a kill — turning it
-            # off breaks Finder search and metadata-dependent apps.
-            # "com.apple.Spotlight"
-            # "com.apple.corespotlightd"
-            # "com.apple.corespotlightservice"
-            # "com.apple.managedcorespotlightd"
-
-            # Siri
-            # "com.apple.Siri.agent"
-            # "com.apple.siriactionsd"
-            # "com.apple.siriknowledged"
-            # "com.apple.siriinferenced"
-            # "com.apple.sirittsd"
-            # "com.apple.SiriTTSTrainingAgent"
-
-            # Continuity / AirDrop
-            # "com.apple.rapportd"
-            # "com.apple.sharingd"
-
-            # Photos analysis / iCloud Photos
-            # "com.apple.photolibraryd"
-            # "com.apple.cloudphotod"
-            # "com.apple.photoanalysisd"
-
-            # iCloud / CloudKit (risky: affects iCloud Drive and app sync)
-            # "com.apple.cloudd"
-            # "com.apple.bird"
-
-            # Biome event store (feeds Siri suggestions / Intelligence)
-            # "com.apple.biomed"
-            # "com.apple.BiomeAgent"
-
-            # Family Sharing
-            # "com.apple.FamilyControlsAgent"
-            # "com.apple.familycircled"
-          ]}
-
-          # Escalate to KILL for jobs that ignore TERM, then report what is
-          # still running. Note: disable stops launchd starting a job at load, but
-          # a job already loaded in the running session can still be relaunched on
-          # demand ("xpc event" / "ipc (mach)") and bootout is blocked by SIP — so
-          # verify after a reboot/logout whether the disable actually holds.
-          if [ "$apple_job_changed" = 1 ] || [ -n "$apple_job_kill" ]; then
-            /bin/sleep 1
-          fi
-          for pid in $apple_job_kill; do
-            if /bin/kill -0 "$pid" 2>/dev/null; then
-              /bin/kill -KILL "$pid" 2>/dev/null || true
-            fi
-          done
-          if [ -n "$apple_job_kill" ]; then
-            /bin/sleep 1
-          fi
-          for t in $apple_job_targets; do
-            if /bin/launchctl print "$t" 2>/dev/null | /usr/bin/grep -q 'state = running'; then
-              echo "apple-jobs: WARNING still running: $t" >&2
-            fi
-          done
+          ${appleJobs {disable = true;}}
         '';
       };
 
@@ -663,6 +704,37 @@
       serviceConfig = {
         RunAtLoad = true; # apply settings immediately when the daemon loads at boot
         KeepAlive = false; # run once and exit, no need to keep the process running
+      };
+    };
+
+    # Re-apply the Apple job disables at boot: macOS drops `launchctl disable`
+    # overrides from /var/db/com.apple.xpc.launchd/ at boot, so they are only
+    # good for the current session. Also kills whatever was already running.
+    launchd.daemons.disable-apple-jobs = {
+      script = appleJobs {disable = true;};
+      serviceConfig = {
+        RunAtLoad = true;
+        KeepAlive = false;
+        StandardOutPath = "/var/log/disable-apple-jobs.log";
+        StandardErrorPath = "/var/log/disable-apple-jobs.log";
+        ProcessType = "Background";
+        Nice = 10;
+      };
+    };
+
+    # Watchdog: kill every listed Apple job every 5 minutes. Needed because a
+    # disable does not unload jobs already loaded in the session, so they
+    # relaunch on demand ("xpc event" / "ipc (mach)"), and `bootout` is
+    # blocked by SIP while enabled.
+    launchd.daemons.kill-apple-jobs = {
+      script = appleJobs {disable = false;};
+      serviceConfig = {
+        RunAtLoad = true;
+        StartInterval = 300;
+        StandardOutPath = "/var/log/kill-apple-jobs.log";
+        StandardErrorPath = "/var/log/kill-apple-jobs.log";
+        ProcessType = "Background";
+        Nice = 10;
       };
     };
 
