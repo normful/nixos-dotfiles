@@ -259,23 +259,17 @@
 
   # Fast watchdog for the two CPU hogs: freeze instead of kill (see above).
   freezeSpotlight = ''
-    uid="$(/usr/bin/id -u '${config.system.primaryUser}')"
-    for label in ${lib.concatStringsSep " " spotlightFreezeLabels}; do
-      target="gui/$uid/$label"
-      pid="$(/bin/launchctl print "$target" 2>/dev/null \
-        | /usr/bin/sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\).*/\1/p' \
-        | /usr/bin/head -1 \
-        || true)"
-      if [ -n "$pid" ]; then
-        stat="$(/bin/ps -o stat= -p "$pid" 2>/dev/null | /usr/bin/tr -d ' ' || true)"
-        case "$stat" in
-          T*) ;; # already stopped
-          *)
-            /bin/kill -STOP "$pid" 2>/dev/null \
-              && echo "apple-jobs: froze $target:$pid"
-            ;;
-        esac
-      fi
+    # pgrep -x instead of launchctl print keeps a tick ~25 ms; the script runs
+    # every second, so corespotlightd is frozen within ~1 s of any respawn.
+    for pid in $(/usr/bin/pgrep -x 'corespotlightd|Spotlight' 2>/dev/null || true); do
+      stat="$(/bin/ps -o stat= -p "$pid" 2>/dev/null | /usr/bin/tr -d ' ' || true)"
+      case "$stat" in
+        T*) ;; # already stopped
+        *)
+          /bin/kill -STOP "$pid" 2>/dev/null \
+            && echo "apple-jobs: froze $pid"
+          ;;
+      esac
     done
   '';
 in {
@@ -824,7 +818,7 @@ in {
       script = freezeSpotlight;
       serviceConfig = {
         RunAtLoad = true;
-        StartInterval = 5;
+        StartInterval = 1;
         StandardOutPath = "/var/log/freeze-spotlight.log";
         StandardErrorPath = "/var/log/freeze-spotlight.log";
         ProcessType = "Background";
