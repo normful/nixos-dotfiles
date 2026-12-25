@@ -455,76 +455,153 @@
           # Register Neovide as the default handler for plain text files (public.plain-tex)
           defaults write com.apple.LaunchServices/com.apple.launchservices.secure LSHandlers -array-add '{LSHandlerContentType=public.plain-text;LSHandlerRoleAll=com.neovide.neovide;}'
 
-          # Disable telemetry & analytics services
-          for service in \
-            system/com.apple.analyticsd \
-            system/com.apple.analyticsd.system \
-            user/501/com.apple.diagnostics_agent \
-            user/501/com.apple.diagnosticextensionsd \
-            user/501/com.apple.inputanalyticsd \
-            user/501/com.apple.feedbackd \
-            user/501/com.apple.spindump_agent \
-            system/com.apple.spindump \
-            system/com.apple.tailspind \
-            user/501/com.apple.geoanalyticsd \
-            user/501/com.apple.ap.adprivacyd \
-            user/501/com.apple.SubmitDiagInfo \
-            user/501/com.apple.DiagnosticsReporter \
-            user/501/com.apple.diagnosticspushd \
-            user/501/com.apple.analyticsagent \
-            user/501/com.apple.osanalyticshelper \
-            user/501/com.apple.audioanalyticsd \
-            user/501/com.apple.wifianalyticsd \
-            user/501/com.apple.EcosystemAnalytics \
-          ; do
-            sudo launchctl disable "$service" 2>/dev/null || true
-          done
+          # ── Disable unused Apple background jobs ────────────────────────────
+          # launchctl disable is persistent and per-domain. A target in the wrong
+          # domain is silently ignored, so the domain is derived from where the
+          # plist lives: LaunchDaemons -> system, LaunchAgents -> gui/<uid>.
+          # (`user/<uid>` is wrong for LaunchAgents; they live in the GUI domain.)
+          #
+          # The old version of this block targeted user/501/* (which held none of
+          # these jobs) and wrote system/com.apple.Spotlight and
+          # system/com.apple.corespotlightd (both are LaunchAgents) — all no-ops.
+          # Clear those stale overrides once by hand if you want a clean slate:
+          #   launchctl enable system/com.apple.corespotlightd system/com.apple.Spotlight
+          # plus the stale user/501/* entries.
+          uid="$(/usr/bin/id -u '${config.system.primaryUser}')"
+          apple_job_targets=""
+          apple_job_changed=0
 
-          # Disable Apple Intelligence / ML model services (still load even with optIn=off)
-          for service in \
-            system/com.apple.generativeexperiencesd \
-            user/501/com.apple.intelligenceplatformd \
-            user/501/com.apple.intelligencetasksd \
-            user/501/com.apple.intelligenceflowd \
-            user/501/com.apple.intelligencecontextd \
-            user/501/com.apple.mlhostd \
-            user/501/com.apple.ModelCatalogAgent \
-            system/com.apple.modelcatalogd \
-            system/com.apple.modelmanagerd \
-          ; do
-            sudo launchctl disable "$service" 2>/dev/null || true
-          done
+          disable_apple_job() {
+            label="$1"
+            if [ -e "/System/Library/LaunchDaemons/$label.plist" ] || [ -e "/Library/LaunchDaemons/$label.plist" ]; then
+              domain="system"
+            elif [ -e "/System/Library/LaunchAgents/$label.plist" ] || [ -e "/Library/LaunchAgents/$label.plist" ]; then
+              domain="gui/$uid"
+            else
+              echo "apple-jobs: $label: no plist found, skipped" >&2
+              return 1
+            fi
+            target="$domain/$label"
+            apple_job_targets="$apple_job_targets $target"
 
-          # Kill running processes that should no longer be active
-          for proc in \
-            analyticsd \
-            diagnostics_agent \
-            diagnosticextensionsd \
-            inputanalyticsd \
-            feedbackd \
-            spindump_agent \
-            tailspind \
-            geoanalyticsd \
-            adprivacyd \
-            SubmitDiagInfo \
-            DiagnosticsReporter \
-            analyticsagent \
-            osanalyticshelper \
-            audioanalyticsd \
-            wifianalyticsd \
-            ecosystemanalyticsd \
-            generativeexperiencesd \
-            intelligenceplatformd \
-            intelligencetasksd \
-            intelligenceflowd \
-            intelligencecontextd \
-            mlhostd \
-            ModelCatalogAgent \
-            modelcatalogd \
-            modelmanagerd \
-          ; do
-            pkill -x "$proc" 2>/dev/null || true
-            pkill -x "$proc"d 2>/dev/null || true
+            if /bin/launchctl print-disabled "$domain" 2>/dev/null | /usr/bin/grep -qF "\"$label\" => disabled"; then
+              return 0   # already disabled: do not kill again on every rebuild
+            fi
+
+            case "$domain" in
+              gui/*)
+                /bin/launchctl asuser "$uid" /bin/launchctl disable "$target" 2>/dev/null \
+                  || /bin/launchctl disable "$target" 2>/dev/null
+                ;;
+              *)
+                /bin/launchctl disable "$target" 2>/dev/null
+                ;;
+            esac || { echo "apple-jobs: $label: disable failed ($target)" >&2; return 1; }
+
+            apple_job_changed=1
+            echo "apple-jobs: disabled $target"
+
+            # One-shot stop on the enabled -> disabled transition only. launchd
+            # will not restart a disabled job; SIGTERM is enough. Killing on every
+            # rebuild is unnecessary.
+            case "$domain" in
+              gui/*)
+                /bin/launchctl asuser "$uid" /bin/launchctl kill SIGTERM "$target" 2>/dev/null \
+                  || /bin/launchctl kill SIGTERM "$target" 2>/dev/null || true
+                ;;
+              *)
+                /bin/launchctl kill SIGTERM "$target" 2>/dev/null || true
+                ;;
+            esac
+          }
+
+          # Full launchd labels. Domain is derived; unknown labels warn and skip.
+          ${pkgs.lib.concatMapStringsSep "\n" (l: "disable_apple_job " + l + " || true") [
+            # Telemetry / analytics
+            "com.apple.analyticsd"
+            "com.apple.diagnostics_agent"
+            "com.apple.diagnosticextensionsd"
+            "com.apple.inputanalyticsd"
+            "com.apple.feedbackd"
+            "com.apple.spindump_agent"
+            "com.apple.spindump"
+            "com.apple.tailspind"
+            "com.apple.geoanalyticsd"
+            "com.apple.ap.adprivacyd"
+            "com.apple.SubmitDiagInfo"
+            "com.apple.DiagnosticsReporter"
+            "com.apple.diagnosticspushd"
+            "com.apple.analyticsagent"
+            "com.apple.osanalytics.osanalyticshelper"
+            "com.apple.audioanalyticsd"
+            "com.apple.wifianalyticsd"
+            "com.apple.ecosystemagent"
+            "com.apple.ecosystemanalyticsd"
+
+            # Apple Intelligence / ML model services (still load even with optIn=off)
+            "com.apple.generativeexperiencesd"
+            "com.apple.intelligenceplatformd"
+            "com.apple.intelligencetasksd"
+            "com.apple.intelligenceflowd"
+            "com.apple.intelligencecontextd"
+            "com.apple.mlhostd"
+            "com.apple.ModelCatalogAgent"
+            "com.apple.modelcatalogd"
+            "com.apple.modelmanagerd"
+            "com.apple.callintelligenced"
+
+            # ── Optional: features you never use ────────────────────────────
+            # Uncomment the labels for features you do not use. These were
+            # verified to exist as plists on cyan (2026-12-25).
+
+            # Spotlight search. mds (com.apple.metadata.mds) is the indexer; the
+            # supported lever is `sudo mdutil -a -i off`, not a kill — turning it
+            # off breaks Finder search and metadata-dependent apps.
+            # "com.apple.Spotlight"
+            # "com.apple.corespotlightd"
+            # "com.apple.corespotlightservice"
+            # "com.apple.managedcorespotlightd"
+
+            # Siri
+            # "com.apple.Siri.agent"
+            # "com.apple.siriactionsd"
+            # "com.apple.siriknowledged"
+            # "com.apple.siriinferenced"
+            # "com.apple.sirittsd"
+            # "com.apple.SiriTTSTrainingAgent"
+
+            # Continuity / AirDrop
+            # "com.apple.rapportd"
+            # "com.apple.sharingd"
+
+            # Photos analysis / iCloud Photos
+            # "com.apple.photolibraryd"
+            # "com.apple.cloudphotod"
+            # "com.apple.photoanalysisd"
+
+            # iCloud / CloudKit (risky: affects iCloud Drive and app sync)
+            # "com.apple.cloudd"
+            # "com.apple.bird"
+
+            # Biome event store (feeds Siri suggestions / Intelligence)
+            # "com.apple.biomed"
+            # "com.apple.BiomeAgent"
+
+            # Family Sharing
+            # "com.apple.FamilyControlsAgent"
+            # "com.apple.familycircled"
+          ]}
+
+          # Feedback: disable does not stop an existing instance, and some Apple
+          # jobs may ignore the override. Report anything still running after a
+          # short grace period so a disable that did not stick is visible.
+          if [ "$apple_job_changed" = 1 ]; then
+            /bin/sleep 1
+          fi
+          for t in $apple_job_targets; do
+            if /bin/launchctl print "$t" 2>/dev/null | /usr/bin/grep -q 'state = running'; then
+              echo "apple-jobs: WARNING still running: $t" >&2
+            fi
           done
         '';
       };
