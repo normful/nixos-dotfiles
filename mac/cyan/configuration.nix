@@ -47,17 +47,27 @@
     "com.apple.modelmanagerd"
     "com.apple.callintelligenced"
 
+    # Spotlight (never used). mds is the indexer; mdutil -a -i off is already
+    # set on this machine and is the supported lever for indexing. The rest are
+    # the Spotlight app + CoreSpotlight API agents.
+    # LaunchDaemons:
+    "com.apple.metadata.mds"
+    "com.apple.metadata.mds.index"
+    "com.apple.metadata.mds.index.readonly"
+    "com.apple.metadata.mds.scan"
+    "com.apple.metadata.mds.spindump"
+    # LaunchAgents:
+    "com.apple.Spotlight"
+    "com.apple.corespotlightd"
+    "com.apple.corespotlightservice"
+    "com.apple.managedcorespotlightd"
+    "com.apple.spotlightknowledged"
+    "com.apple.spotlightknowledged.importer"
+    "com.apple.spotlightknowledged.updater"
+
     # ── Optional: features you never use ────────────────────────────────
     # Uncomment the labels for features you do not use. These were verified
     # to exist as plists on cyan (2026-12-25).
-
-    # Spotlight search. mds (com.apple.metadata.mds) is the indexer; the
-    # supported lever is `sudo mdutil -a -i off`, not a kill — turning it
-    # off breaks Finder search and metadata-dependent apps.
-    # "com.apple.Spotlight"
-    # "com.apple.corespotlightd"
-    # "com.apple.corespotlightservice"
-    # "com.apple.managedcorespotlightd"
 
     # Siri
     # "com.apple.Siri.agent"
