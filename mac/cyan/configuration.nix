@@ -438,10 +438,15 @@
       };
 
       activationScripts = {
-        # Apply macOS user defaults that cannot be set via nix-darwin's defaults module.
-        # Most defaults are set declaratively in system.defaults.CustomUserPreferences above;
-        # this script covers the few that require ad-hoc commands (e.g. LSHandlers array-add).
-        setAppleDefaults.text = ''
+        # Apply macOS user defaults that cannot be set via nix-darwin's defaults module,
+        # plus the Apple background-job disables below.
+        #
+        # Key must be one of the names nix-darwin hardcodes into the activate script
+        # (preActivation / extraActivation / postActivation / ...). An arbitrary name
+        # like `setAppleDefaults` is silently ignored — nix-darwin only interpolates
+        # specific fixed names into `activate` (nix-darwin issue #663). extraActivation
+        # is the documented hook for custom scripts and runs as root on every switch.
+        extraActivation.text = ''
           # Disable creation of .DS_Store files on network volumes (SMB, NFS, etc.)
           defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
 
