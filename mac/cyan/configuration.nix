@@ -474,6 +474,7 @@
           # plus the stale user/501/* entries.
           uid="$(/usr/bin/id -u '${config.system.primaryUser}')"
           apple_job_targets=""
+          apple_job_kill=""
           apple_job_changed=0
 
           disable_apple_job() {
@@ -506,18 +507,17 @@
             apple_job_changed=1
             echo "apple-jobs: disabled $target"
 
-            # One-shot stop on the enabled -> disabled transition only. launchd
-            # will not restart a disabled job; SIGTERM is enough. Killing on every
-            # rebuild is unnecessary.
-            case "$domain" in
-              gui/*)
-                /bin/launchctl asuser "$uid" /bin/launchctl kill SIGTERM "$target" 2>/dev/null \
-                  || /bin/launchctl kill SIGTERM "$target" 2>/dev/null || true
-                ;;
-              *)
-                /bin/launchctl kill SIGTERM "$target" 2>/dev/null || true
-                ;;
-            esac
+            # One-shot stop on the enabled -> disabled transition only.
+            # `launchctl kill` fails with "Not privileged to signal service" even
+            # for own jobs, so read the pid and signal it directly. SIGTERM first;
+            # KILL is sent later if the process ignores it.
+            pid="$(/bin/launchctl print "$target" 2>/dev/null \
+              | /usr/bin/sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\).*/\1/p' \
+              | /usr/bin/head -1)"
+            if [ -n "$pid" ]; then
+              /bin/kill -TERM "$pid" 2>/dev/null || true
+              apple_job_kill="$apple_job_kill $pid"
+            fi
           }
 
           # Full launchd labels. Domain is derived; unknown labels warn and skip.
@@ -597,10 +597,20 @@
             # "com.apple.familycircled"
           ]}
 
-          # Feedback: disable does not stop an existing instance, and some Apple
-          # jobs may ignore the override. Report anything still running after a
-          # short grace period so a disable that did not stick is visible.
-          if [ "$apple_job_changed" = 1 ]; then
+          # Escalate to KILL for jobs that ignore TERM, then report what is
+          # still running. Note: disable stops launchd starting a job at load, but
+          # a job already loaded in the running session can still be relaunched on
+          # demand ("xpc event" / "ipc (mach)") and bootout is blocked by SIP — so
+          # verify after a reboot/logout whether the disable actually holds.
+          if [ "$apple_job_changed" = 1 ] || [ -n "$apple_job_kill" ]; then
+            /bin/sleep 1
+          fi
+          for pid in $apple_job_kill; do
+            if /bin/kill -0 "$pid" 2>/dev/null; then
+              /bin/kill -KILL "$pid" 2>/dev/null || true
+            fi
+          done
+          if [ -n "$apple_job_kill" ]; then
             /bin/sleep 1
           fi
           for t in $apple_job_targets; do
